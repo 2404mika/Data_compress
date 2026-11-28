@@ -1,0 +1,22 @@
+# EXAMEN : compression d'image, puis texte / audio / video (meme venv que compression_sans_perte_img, Python 3.10)
+#
+# Installation (une fois) :
+#   ..\compression_sans_perte_img\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+numpy
+numba              # SSIM rapide (metriques.py)
+tifffile           # lecture des TIFF
+imagecodecs        # decodeurs des TIFF compresses
+pillow             # AVIF et PNG-8 (Pillow >= 11.3 embarque AVIF)
+
+# ---- techniques de compression de la liste de l'examen
+brotli             # Brotli
+lz4                # LZ4
+py7zr              # 7-Zip (LZMA2 et PPMd)
+pillow-jxl-plugin  # JPEG XL dans Pillow
+# xz (lzma) et Bzip (bz2) : livres avec Python
+# DjVu : optionnel, installer DjVuLibre (c44.exe / ddjvu.exe dans le PATH) https://djvu.sourceforge.net
+
+# ---- pour la suite (audio / video) : ffmpeg fourni par imageio-ffmpeg (H.265, VP9, VP8, Opus, WMA, AC-3, DTS, AMR)
+opencv-python-headless
+imageio-ffmpeg
