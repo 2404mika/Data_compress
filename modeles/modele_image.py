@@ -1,22 +1,3 @@
-"""EXAMEN - IMAGE : comparaison des combinaisons de techniques, puis choix de la meilleure.
-
-Objectif : reduire l'image d'au moins 70 % PAR RAPPORT A SA TAILLE SUR DISQUE (100 Mo -> 30 Mo).
-Regle de qualite : sans perte, ou avec perte si PSNR >= 35 dB ET SSIM >= 0,95.
-
-Techniques de la liste applicables a une image :
-    AVIF, JPEG XL, PNG-8, DjVu                     (codecs d'image)
-    7-Zip (LZMA2 / PPMd), xz, Bzip, Brotli, LZ4    (compresseurs generaux)
-Une COMBINAISON = un codec d'image (ou rien) suivi d'un compresseur general (ou rien), avec ses reglages.
-
-Methode :
-  1. EXPLORATION sur un extrait (centre de l'image, ~2 Mpx) : toutes les techniques en parallele.
-     Pour chaque codec avec perte, on cherche le reglage qui donne la MEILLEURE QUALITE sans depasser la taille
-     cible (30 % de la taille sur disque, proportionnelle a l'extrait).  C'est une comparaison "a taille egale".
-  2. CLASSEMENT : seules les combinaisons conformes (qualite OK et -70 % atteint) sont retenues, la meilleure
-     est celle de plus haute qualite (sans perte > PSNR le plus haut), a egalite la plus petite.
-  3. VALIDATION des 3 meilleures sur l'image ENTIERE (le reglage est ajuste si besoin), puis choix final.
-  4. Le gagnant est enregistre dans resultats/, relu, decompresse et mesure (aller-retour reel).
-"""
 import io
 import math
 import os
@@ -32,20 +13,20 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 from PIL import Image, features
 
-from . import compresseurs as comp_gen                               # noqa: E402
-from . import metriques                                              # noqa: E402
+from . import compresseurs as comp_gen
+from . import metriques
 
 try:
-    import pillow_jxl                                         # noqa: F401  (enregistre le format JXL dans Pillow)
+    import pillow_jxl
 except ImportError:
     pillow_jxl = None
 
-OBJECTIF = 0.70            # reduction demandee
+OBJECTIF = 0.70
 PSNR_MIN = 35.0
 SSIM_MIN = 0.95
-EXTRAIT_PX = 2_000_000     # taille de l'extrait d'exploration
-SEUIL_EXTRAIT = 2_600_000  # en dessous : l'image entiere sert d'extrait
-VERROU = threading.Lock()  # le calcul SSIM (numba parallele) n'est pas reentrant
+EXTRAIT_PX = 2_000_000
+SEUIL_EXTRAIT = 2_600_000
+VERROU = threading.Lock()
 
 taille_lisible = comp_gen.taille_lisible
 COMPRESSEURS = comp_gen.COMPRESSEURS
@@ -54,9 +35,8 @@ comprimer = comp_gen.comprimer
 decomprimer = comp_gen.decomprimer
 
 
-# ====================================================================== disponibilite des techniques
 def trouver_djvu():
-    """Retourne (c44, ddjvu) si DjVuLibre est installe, sinon None."""
+
     cherche = [None, r"C:\Program Files (x86)\DjVuLibre", r"C:\Program Files\DjVuLibre"]
     for d in cherche:
         c44 = shutil.which("c44", path=d) if d else shutil.which("c44")
@@ -67,7 +47,7 @@ def trouver_djvu():
 
 
 def disponibilites():
-    """technique -> (disponible, message si absente)."""
+
     d = {
         "AVIF": (bool(features.check("avif")), "Pillow sans AVIF : python -m pip install --upgrade pillow"),
         "JPEG XL": ("JXL" in Image.SAVE, "python -m pip install pillow-jxl-plugin"),
@@ -78,7 +58,6 @@ def disponibilites():
     return d
 
 
-# ====================================================================== codecs d'image
 METHODES = {"mediancut": Image.Quantize.MEDIANCUT, "octree": Image.Quantize.FASTOCTREE}
 NB_COULEURS = [16, 32, 48, 64, 96, 128, 192, 256]
 
@@ -134,7 +113,6 @@ EXT = {"avif": ".avif", "jxl": ".jxl", "png8": ".png", "djvu": ".djvu", "general
 NOM_FAMILLE = {"avif": "AVIF", "jxl": "JPEG XL", "png8": "PNG-8", "djvu": "DjVu"}
 
 
-# ====================================================================== candidats
 def mesurer(original, restaure):
     with VERROU:
         m = metriques.calculer(original, restaure)
@@ -211,12 +189,10 @@ def verdict(c, meilleur=False):
     return "★ MEILLEURE COMBINAISON" if meilleur else "✔ conforme (−70 % atteint, qualité OK)"
 
 
-# ====================================================================== recherches de reglage
 def chercher_qualite(img, famille, ref, cible):
-    """Codec a qualite reglable : plus haute qualite dont la taille reste <= cible ; sinon la plus petite
-    qualite acceptable (le -70 % ne sera alors pas atteint)."""
+
     cache = {}
-    qmax = 99 if famille == "jxl" else 100                    # JPEG XL refuse 100 hors mode sans perte
+    qmax = 99 if famille == "jxl" else 100
 
     def f(q):
         if q not in cache:
@@ -225,7 +201,7 @@ def chercher_qualite(img, famille, ref, cible):
 
     if f(qmax)["atteint"]:
         return f(qmax)
-    lo, hi = 0, qmax                                          # lo : taille <= cible (0 = aucune), hi : taille > cible
+    lo, hi = 0, qmax
     while hi - lo > 1:
         mid = (lo + hi) // 2
         if f(mid)["atteint"]:
@@ -234,7 +210,7 @@ def chercher_qualite(img, famille, ref, cible):
             hi = mid
     if lo >= 1 and f(lo)["ok"]:
         return f(lo)
-    # a la taille cible la qualite est insuffisante : plus petite qualite valide (au dessus de la cible)
+
     a, b = max(lo, 1), qmax
     if not f(b)["ok"]:
         return f(b)
@@ -249,7 +225,7 @@ def chercher_qualite(img, famille, ref, cible):
 
 def chercher_png8(img, methode, tramage, ref, cible):
     resultats = None
-    for n in reversed(NB_COULEURS):                           # du plus grand au plus petit nombre de couleurs
+    for n in reversed(NB_COULEURS):
         c = eval_codec(img, "png8", {"n": n, "methode": methode, "tramage": tramage}, ref, cible)
         resultats = c
         if c["atteint"]:
@@ -267,7 +243,6 @@ def chercher_djvu(img, ref, cible):
     return meilleur
 
 
-# ====================================================================== phase 1 : exploration
 def _echec(nom_tech, message, indispo=False):
     return dict(famille="?", params={}, post=None, indispo=indispo, erreur=None if indispo else message,
                 message=message, nom_force=nom_tech, taille=0, psnr=0, ssim=0, identique=False, ok=False,
@@ -277,7 +252,7 @@ def _echec(nom_tech, message, indispo=False):
 def _tache(nom, fonction):
     try:
         return fonction()
-    except Exception as e:                                    # une technique qui plante ne bloque pas les autres
+    except Exception as e:
         traceback.print_exc()
         return [_echec(nom, f"{type(e).__name__}: {e}")]
 
@@ -342,7 +317,7 @@ def explorer(extrait, ref, cible, evt, disponibles):
                 if c["famille"] == "png8":
                     pngs.append(c)
             evt("etat", (f"Exploration : {fait} / {total} techniques terminées ({futs[fut]})", fait, total))
-    # post-compression du meilleur PNG-8 (les 4 variantes ont ete testees seules)
+
     valides = [c for c in pngs if c["ok"] and not c["post"]]
     if valides:
         base = min(valides, key=cle_rang)
@@ -354,7 +329,6 @@ def explorer(extrait, ref, cible, evt, disponibles):
     return lignes
 
 
-# ====================================================================== phase 2 : validation sur l'image entiere
 def _ajuster(famille, p, sens):
     p = dict(p)
     if famille in ("avif", "jxl") and not p.get("sans_perte"):
@@ -375,7 +349,7 @@ def _ajuster(famille, p, sens):
 
 
 def valider(img, octets_fichier, c, ref, cible):
-    """Refait la combinaison c sur l'image ENTIERE (reglage ajuste si la taille ou la qualite ne suivent pas)."""
+
     if c["famille"] == "general":
         t = time.time()
         nom = c["params"]["nom"]
@@ -405,7 +379,6 @@ def valider(img, octets_fichier, c, ref, cible):
     return meilleur
 
 
-# ====================================================================== lecture / ecriture
 def charger(chemin):
     if os.path.splitext(chemin)[1].lower() in (".tif", ".tiff"):
         import tifffile
@@ -433,7 +406,7 @@ def extrait_central(img):
 
 
 def decrire(c):
-    """Techniques utilisees : etapes de compression et de decompression."""
+
     f, p = c["famille"], c["params"]
     comp, dec = [], []
     if f == "avif":
@@ -462,7 +435,7 @@ def decrire(c):
 
 
 def enregistrer_et_verifier(c, img, octets_fichier, dossier, stem):
-    """Ecrit le fichier gagnant, le RELIT, le decompresse et mesure (aller-retour reel)."""
+
     os.makedirs(dossier, exist_ok=True)
     chemin = os.path.join(dossier, f"{stem}_meilleur{c['extension'] or '.bin'}")
     with open(chemin, "wb") as f:
@@ -479,9 +452,8 @@ def enregistrer_et_verifier(c, img, octets_fichier, dossier, stem):
     return chemin, rest, psnr, ssim, ident
 
 
-# ====================================================================== orchestration
 def comparer(chemin, dossier_sortie, evt):
-    """evt(genre, valeur) est appele depuis des threads : il doit etre thread-safe (queue.put)."""
+
     disque = os.path.getsize(chemin)
     evt("etat", ("Lecture de l'image...", 0, 1))
     img = charger(chemin)
@@ -500,7 +472,7 @@ def comparer(chemin, dossier_sortie, evt):
     evt("classement", classees)
     candidats = [c for c in classees if not c.get("indispo") and not c.get("erreur") and c["ok"]]
     vus, distincts = set(), []
-    for c in [c for c in candidats if c["atteint"]] or candidats:          # un seul candidat par codec + reglage
+    for c in [c for c in candidats if c["atteint"]] or candidats:
         cle = (c["famille"], tuple(sorted(c["params"].items())))
         if cle not in vus:
             vus.add(cle)
@@ -539,7 +511,7 @@ def comparer(chemin, dossier_sortie, evt):
 
 def compresser_manuel(chemin, dossier_sortie, choix, post, evt, qualite=None, couleurs=256,
                       methode="mediancut", tramage=False, djvu_db=45):
-    """Compresse l'image avec UNE combinaison choisie manuellement par l'utilisateur (sans comparaison globale)."""
+
     disque = os.path.getsize(chemin)
     cible = (1 - OBJECTIF) * disque
     evt("etat", ("Lecture de l'image...", 0, 1))

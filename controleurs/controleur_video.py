@@ -1,4 +1,3 @@
-"""Controleur pour la compression de videos."""
 from tkinter import messagebox
 
 from modeles import modele_video as mv

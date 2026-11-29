@@ -1,4 +1,3 @@
-"""Boite a outils graphique de l'interface k-means : couleurs, style ttk, cartes, tuiles de mesure, graphiques."""
 import math
 import tkinter as tk
 from tkinter import ttk
@@ -23,7 +22,7 @@ POLICE = "Segoe UI"
 
 
 def fr(x, decimales=2):
-    """Nombre a la francaise (virgule decimale)."""
+
     return f"{x:.{decimales}f}".replace(".", ",")
 
 
@@ -31,7 +30,6 @@ def milliers(n):
     return f"{int(n):,}".replace(",", " ")
 
 
-# ====================================================================== style
 def appliquer_style(racine):
     s = ttk.Style()
     s.theme_use("clam")
@@ -67,12 +65,12 @@ def appliquer_style(racine):
     s.configure("Horizontal.TProgressbar", troughcolor="#E1E6EF", background=ACCENT, borderwidth=0, thickness=8)
     s.configure("Horizontal.TScale", background=FOND, troughcolor="#D5DBE6")
 
-    # sous-onglets
+
     s.configure("TNotebook", background=FOND, borderwidth=0, tabmargins=(0, 0, 0, 0))
     s.configure("TNotebook.Tab", background="#E4E8F0", foreground=GRIS, padding=(22, 9), font=(POLICE, 10, "bold"),
                 borderwidth=0)
     s.map("TNotebook.Tab", background=[("selected", CARTE)], foreground=[("selected", ACCENT)])
-    # onglets principaux
+
     s.configure("Principal.TNotebook", background=FOND, borderwidth=0, tabmargins=(14, 10, 0, 0))
     s.configure("Principal.TNotebook.Tab", background="#DCE2EE", foreground=GRIS, padding=(40, 6),
                 font=(POLICE, 13, "bold"), borderwidth=0)
@@ -80,7 +78,7 @@ def appliquer_style(racine):
 
 
 class Entete(tk.Frame):
-    """Bandeau superieur de la fenetre."""
+
 
     def __init__(self, parent, titre, sous_titre):
         super().__init__(parent, bg=MARINE)
@@ -92,7 +90,7 @@ class Entete(tk.Frame):
 
 
 class Carte(tk.Frame):
-    """Panneau blanc a bord fin, avec un titre en petites capitales.  Le contenu va dans .corps."""
+
 
     def __init__(self, parent, titre=None, marge=14):
         super().__init__(parent, bg=CARTE, highlightthickness=1, highlightbackground=BORD, highlightcolor=BORD)
@@ -104,7 +102,7 @@ class Carte(tk.Frame):
 
 
 class Tuile(tk.Frame):
-    """Une mesure : petit titre, grande valeur coloree, courte note (sans bordure gauche)."""
+
 
     def __init__(self, parent, titre, largeur=190, compact=False):
         super().__init__(parent, bg=CARTE, highlightthickness=1, highlightbackground=BORD)
@@ -126,7 +124,7 @@ class Tuile(tk.Frame):
 
 
 class ApercuCarre(tk.Frame):
-    """Petit carre d'apercu (82 x 82 px) pour l'image ou la video selectionnee."""
+
 
     def __init__(self, parent, taille=82):
         super().__init__(parent, bg=CARTE, highlightthickness=1, highlightbackground=BORD, width=taille, height=taille)
@@ -158,7 +156,6 @@ class ApercuCarre(tk.Frame):
         c.create_image(t / 2, t / 2, image=self.photo)
 
 
-# ====================================================================== image
 def vers_pil(img, taille=1800):
     p = Image.fromarray(np.ascontiguousarray(img))
     p.thumbnail((taille, taille))
@@ -166,7 +163,7 @@ def vers_pil(img, taille=1800):
 
 
 class PanneauImage(tk.Frame):
-    """Image PIL mise a l'echelle pour remplir le panneau (fond sombre)."""
+
 
     def __init__(self, parent, titre):
         super().__init__(parent, bg=FOND)
@@ -198,13 +195,12 @@ class PanneauImage(tk.Frame):
         c.create_image(w / 2, h / 2, image=self.photo)
 
 
-# ====================================================================== graphiques
 def _hex(c):
     return "#%02x%02x%02x" % tuple(int(v) for v in c)
 
 
 class Palette(tk.Canvas):
-    """Les k centroides d'une image : pastilles de couleur + barre proportionnelle au nombre de pixels."""
+
 
     def __init__(self, parent):
         super().__init__(parent, bg=CARTE, highlightthickness=0)
@@ -241,7 +237,7 @@ class Palette(tk.Canvas):
                 clair = lum[j] > 140
                 self.create_text(x + cote / 2, y + cote / 2, text=str(j + 1), fill="#111" if clair else "#EEE",
                                  font=(POLICE, 9, "bold"))
-        # barre : largeur proportionnelle au nombre de pixels de chaque cluster
+
         y = h - barre_h - 16
         self.create_text(0, y - 10, anchor="w", fill=GRIS, font=(POLICE, 9, "bold"),
                          text="RÉPARTITION DES PIXELS PAR CLUSTER (largeur = nombre de pixels)")
@@ -255,7 +251,7 @@ class Palette(tk.Canvas):
 
 
 class Histogramme(tk.Canvas):
-    """Histogramme des valeurs (echelle log) avec un trait vertical par centroide."""
+
 
     def __init__(self, parent, legende_x="valeur"):
         super().__init__(parent, bg=CARTE, highlightthickness=0)
@@ -289,11 +285,11 @@ class Histogramme(tk.Canvas):
         for x in range(iw):
             if haut[x] > 0:
                 self.create_line(g + x, hau + ih, g + x, hau + ih - haut[x] * (ih - 4), fill="#B9C6F2")
-        if len(cen) <= 600:                                       # un trait par centroide
+        if len(cen) <= 600:
             for c in cen:
                 x = g + (c - xmin) / etendue * (iw - 1)
                 self.create_line(x, hau, x, hau + ih, fill=ROUGE, width=1)
-        else:                                                     # trop nombreux : petits traits sur l'axe
+        else:
             for c in cen:
                 x = g + (c - xmin) / etendue * (iw - 1)
                 self.create_line(x, hau + ih - 10, x, hau + ih, fill=ROUGE)
@@ -308,7 +304,7 @@ class Histogramme(tk.Canvas):
 
 
 class Courbe(tk.Canvas):
-    """Erreur quadratique moyenne a chaque iteration du k-means."""
+
 
     def __init__(self, parent):
         super().__init__(parent, bg=CARTE, highlightthickness=0, height=100)
@@ -359,7 +355,7 @@ class Courbe(tk.Canvas):
 
 
 class Onde(tk.Frame):
-    """Forme d'onde d'un canal : enveloppe min / max si dense, courbe sinon."""
+
 
     def __init__(self, parent, titre):
         super().__init__(parent, bg=FOND)

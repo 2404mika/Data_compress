@@ -1,8 +1,3 @@
-"""Compresseurs generaux sans perte partages entre Image, Texte, Audio et Video.
-
-Techniques de la liste de l'examen :
-    7-Zip (LZMA2 / PPMd), xz, Bzip, Brotli, LZ4.
-"""
 import io
 import bz2
 import lzma
@@ -63,7 +58,6 @@ def _brotli_generique(data):
     return brotli.compress(data, mode=brotli.MODE_GENERIC, quality=11, lgwin=24)
 
 
-# nom -> (libelle, technique (cle de disponibilite), extension, compresser, decompresser)
 COMPRESSEURS = {
     "xz": ("xz (LZMA2, préréglage 9 extrême)", "xz", ".xz", _xz, lzma.decompress),
     "xz-delta": ("xz (filtre Delta ×3 + LZMA2)", "xz", ".xz", _xz_delta, lzma.decompress),
@@ -76,7 +70,7 @@ COMPRESSEURS = {
     "7z-ppmd": ("7-Zip (PPMd, ordre 6)", "7-Zip", ".7z", None, _7z_lire),
 }
 
-# Variantes supplementaires utiles pour le texte ou l'audio PCM
+
 COMPRESSEURS_TEXTE = {
     "brotli-texte": ("Brotli texte (qualité 11, mode TEXT)", "Brotli", ".br",
                      _brotli_texte, lambda d: brotli.decompress(d)),
@@ -101,7 +95,7 @@ COURT = {
 
 
 def disponibilites_generaux():
-    """technique -> (disponible, message si absente)."""
+
     return {
         "xz": (True, ""),
         "Bzip": (True, ""),

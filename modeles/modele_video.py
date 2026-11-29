@@ -1,27 +1,3 @@
-"""EXAMEN - VIDEO : comparaison des combinaisons de techniques, puis choix de la meilleure.
-
-Objectif : reduire la video d'au moins 70 % PAR RAPPORT A SA TAILLE SUR DISQUE et pousser le taux de compression
-au-dela de 70 % tant que la qualite reste conforme.
-Regle de qualite : sans perte, ou avec perte si PSNR >= 35 dB ET SSIM >= 0,95 (mesures par image).
-
-Techniques de la liste applicables a une video :
-    H.265 (libx265), VP9 (libvpx-vp9), VP8 (libvpx)           (codecs video)
-    Opus (libopus), AC-3 (ac3), WMA (wmav2), DTS (dca), AMR   (codecs audio pour la piste son)
-    7-Zip (LZMA2 / PPMd), xz, Bzip, Brotli, LZ4               (compresseurs generaux)
-Une COMBINAISON = un codec video + un codec audio (si piste son), suivis eventuellement d'un compresseur general.
-
-Methode optimisee (parametres avances, sans plancher artificiel) :
-  1. EXPLORATION rapide sur un extrait (~8 s au centre si la video depasse 12 s) :
-     - Suppression des planchers fixes : le debit video peut descendre sous 25 kb/s (mode CRF etendu jusqu'a
-       CRF 51 pour H.265 et CRF 63 pour VP9/VP8, GOP long -g 600, bframes=8/ref=5 ou lag-in-frames=25/arnr/tpl),
-       et Opus s'adapte jusqu'a 6-12 kb/s mono si le budget global est tres serre.
-     - Tant que PSNR >= 35,3 dB et SSIM >= 0,952, le CRF est pousse vers le haut (meme si -70 % n'est pas encore
-       atteint sur une source a tres bas debit) jusqu'a trouver le taux de compression MAXIMAL conforme.
-     - En cas de marge serree autour de 35 dB, bascule automatique sur un encodage 2 passes cible.
-  2. CLASSEMENT : parmi les combinaisons conformes (>= 70 % et qualite OK), la meilleure est celle qui obtient
-     la PLUS PETITE TAILLE (taux de compression maximal), a egalite le PSNR le plus haut.
-  3. VALIDATION des 3 meilleures sur la video ENTIERE, puis verification aller-retour sur disque.
-"""
 import math
 import os
 import re
@@ -38,8 +14,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import cv2
 import numpy as np
 
-from . import compresseurs as comp_gen                               # noqa: E402
-from . import metriques                                              # noqa: E402
+from . import compresseurs as comp_gen
+from . import metriques
 
 OBJECTIF = 0.70
 PSNR_MIN = 35.0
@@ -56,7 +32,6 @@ NULL_SINK = "NUL" if os.name == "nt" else "/dev/null"
 taille_lisible = comp_gen.taille_lisible
 
 
-# ====================================================================== ffmpeg & disponibilite
 def _exe_ffmpeg():
     try:
         import imageio_ffmpeg
@@ -99,9 +74,8 @@ def disponibilites():
     return d
 
 
-# ====================================================================== inspection & lecture video
 def inspecter_video(chemin):
-    """Retourne les metadonnees completes de la video."""
+
     cap = cv2.VideoCapture(chemin)
     if not cap.isOpened():
         raise ValueError("Impossible d'ouvrir cette vidéo.")
@@ -169,7 +143,7 @@ def lire_frames_par_indices(chemin, indices, w_cible=None, h_cible=None):
 
 
 def creer_extrait_reference(chemin, meta, dossier_tmp):
-    """Extrait un segment central sans perte (FFV1 + PCM) pour l'exploration rapide."""
+
     exe = _exe_ffmpeg()
     t0 = max(0.0, (meta["duree"] - DUREE_EXTRAIT_S) / 2.0)
     extrait = os.path.join(dossier_tmp, "ref_extrait.mkv")
@@ -185,7 +159,6 @@ def creer_extrait_reference(chemin, meta, dossier_tmp):
     return extrait, info
 
 
-# ====================================================================== audio auxiliaire & metriques
 def _extraire_pcm(chemin, rate=22050, canaux=1):
     exe = _exe_ffmpeg()
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
@@ -263,7 +236,6 @@ def mesurer_video(ref_frames_dict, chemin_dec, w, h, pcm_orig=None):
                 identique=ident_tous, nb_ech=len(psnrs), psnr_audio=psnr_a, ssim_audio=ssim_a)
 
 
-# ====================================================================== codecs video & audio
 VIDEO_CODECS = {
     "h265": ("H.265 (HEVC)", "H.265", "libx265", (18, 51)),
     "vp9": ("VP9", "VP9", "libvpx-vp9", (20, 63)),
@@ -319,7 +291,7 @@ def _tags_couleur(meta):
 
 
 def encoder_video_crf(chemin_src, meta, cv, ca, crf, debit_a, dossier_tmp, rapide=False):
-    """Encodage 1 passe a CRF pousse (GOP 600, bframes=8, ref=5, tpl=1, arnr) pour max compression et vitesse."""
+
     exe = _exe_ffmpeg()
     ext = conteneur_pour(cv, ca)
     sortie = os.path.join(dossier_tmp, f"enc_{cv}_{ca}_crf{crf}{ext}")
@@ -354,7 +326,7 @@ def encoder_video_crf(chemin_src, meta, cv, ca, crf, debit_a, dossier_tmp, rapid
 
 
 def encoder_video_2passes(chemin_src, meta, cv, ca, bv_kbps, debit_a, dossier_tmp, rapide=False):
-    """Encodage 2 passes sans plancher (descend jusqu'a 4 kb/s si besoin) pour les cas serres."""
+
     exe = _exe_ffmpeg()
     bv = max(4, int(bv_kbps))
     ext = conteneur_pour(cv, ca)
@@ -402,7 +374,6 @@ def encoder_video_2passes(chemin_src, meta, cv, ca, bv_kbps, debit_a, dossier_tm
     return sortie
 
 
-# ====================================================================== candidats & statut
 def _statut(c, ref, cible):
     c["reduction"] = 1 - c["taille"] / ref
     c["atteint"] = c["taille"] <= cible
@@ -435,8 +406,7 @@ def libelle_params(c):
 
 
 def cle_rang(c):
-    """Classement : parmi les conformes (>= 70 % et qualite OK), on retient la PLUS PETITE TAILLE
-    (taux de compression maximal au-dela de 70 %), a egalite le PSNR le plus haut."""
+
     if c.get("indispo") or c.get("erreur"):
         return (3, 0, 0)
     q = math.inf if c["identique"] else c["psnr"]
@@ -518,7 +488,6 @@ def appliquer_post(c, post, ref, cible):
     return _statut(n, ref, cible)
 
 
-# ====================================================================== recherche optimisee (CRF max + fallback 2 passes)
 def _crf_initial(cv, ref, meta):
     src_kbps = (ref * 8.0) / (1000.0 * max(0.5, meta["duree"]))
     if cv == "h265":
@@ -529,14 +498,13 @@ def _crf_initial(cv, ref, meta):
 
 
 def chercher_reglage(chemin_src, meta, ref_frames, pcm_orig, cv, ca, ref, cible, rapide=True, pousser_max=True):
-    """Cherche le PLUS GRAND CRF (plus petite taille) qui respecte PSNR >= 35 dB et SSIM >= 0,95,
-    puis ajuste par 2 passes si la frontiere est serree."""
+
     t_start = time.time()
     debit_a = _debit_audio_adapte(ca, meta, cible)
     budget_tot_kbps = (cible * 8.0) / (1000.0 * max(0.5, meta["duree"]))
 
     if not pousser_max:
-        # Mode rapide pour les variantes audio alternatives (AC-3, WMA, AMR-WB, DTS)
+
         bv = max(4, int(budget_tot_kbps * 0.96 - debit_a))
         c = eval_combinaison(chemin_src, meta, ref_frames, pcm_orig, cv, ca, "bitrate", bv, debit_a, ref, cible, rapide=rapide)
         c["temps"] = time.time() - t_start
@@ -561,7 +529,7 @@ def chercher_reglage(chemin_src, meta, ref_frames, pcm_orig, cv, ca, ref, cible,
     cur = f_crf(crf)
 
     if est_sur(cur):
-        # Pousser vers le HAUT (CRF croissant -> taille plus petite), meme si -70% pas encore atteint !
+
         lo_ok = crf
         hi_ko = None
         for _ in range(4):
@@ -581,7 +549,7 @@ def chercher_reglage(chemin_src, meta, ref_frames, pcm_orig, cv, ca, ref, cible,
             else:
                 hi_ko = suiv
                 break
-        # Dichotomie courte (2 pas max) entre lo_ok et hi_ko pour gagner encore des octets
+
         if hi_ko is not None:
             for _ in range(2):
                 if hi_ko - lo_ok <= 1:
@@ -595,7 +563,7 @@ def chercher_reglage(chemin_src, meta, ref_frames, pcm_orig, cv, ca, ref, cible,
                     hi_ko = mid
         best = cache[lo_ok]
     else:
-        # Trop degrade au CRF initial -> descendre le CRF pour retrouver >= 35 dB / 0,95
+
         best = cur
         hi_ko = crf
         lo_ok = None
@@ -615,7 +583,7 @@ def chercher_reglage(chemin_src, meta, ref_frames, pcm_orig, cv, ca, ref, cible,
             if est_sur(cm):
                 best = cm
 
-    # Si aucune passe CRF n'a reussi simultanement -70 % et la qualite (cas tres serre), tenter 1 encodage 2 passes cible
+
     if not (best["ok"] and best["atteint"]):
         bv = max(4, int(budget_tot_kbps * 0.95 - debit_a))
         c2p = eval_combinaison(chemin_src, meta, ref_frames, pcm_orig, cv, ca,
@@ -627,7 +595,6 @@ def chercher_reglage(chemin_src, meta, ref_frames, pcm_orig, cv, ca, ref, cible,
     return best
 
 
-# ====================================================================== phase 1 : exploration
 def _echec(nom_tech, message, indispo=False):
     return dict(famille="?", params={}, post=None, indispo=indispo, erreur=None if indispo else message,
                 message=message, nom_force=nom_tech, taille=0, psnr=0, ssim=0, psnr_min=0, ssim_min=0,
@@ -720,7 +687,6 @@ def explorer(chemin_orig, chemin_src, meta_e, ref_frames, pcm_orig, ref_e, cible
     return lignes
 
 
-# ====================================================================== validation & aller-retour
 def decrire(c):
     f, p = c["famille"], c["params"]
     comp, dec = [], []
@@ -771,7 +737,6 @@ def enregistrer_et_verifier(c, chemin_orig, meta, ref_frames, pcm_orig, octets_o
     return chemin, orig_list, rest_list, mes
 
 
-# ====================================================================== orchestration
 def _preparer_refs(chemin, meta, max_ech):
     cap = cv2.VideoCapture(chemin)
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
@@ -849,7 +814,7 @@ def comparer(chemin, dossier_sortie, evt):
             deb_a = c["params"]["debit_a"]
             v = eval_combinaison(chemin, meta, ref_frames_full, pcm_full,
                                  c["famille"], c["params"]["ca"], mode, val, deb_a, disque, cible, rapide=False)
-            # Ajustement leger si la validation sur la video entiere depasse ou perd un peu en qualite
+
             if mode == "crf" and not (v["ok"] and v["atteint"]):
                 crf_min, crf_max = VIDEO_CODECS[c["famille"]][3]
                 if v["ok"] and not v["atteint"] and val < crf_max:
@@ -890,7 +855,7 @@ def comparer(chemin, dossier_sortie, evt):
 
 
 def compresser_manuel(chemin, dossier_sortie, cv, ca, post, evt, crf=None, debit_audio=None):
-    """Compresse la video avec UNE combinaison choisie manuellement (sans comparaison globale)."""
+
     evt("etat", ("Analyse de la vidéo...", 0, 1))
     meta = inspecter_video(chemin)
     disque = meta["disque"]

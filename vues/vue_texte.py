@@ -1,4 +1,3 @@
-"""Vue pour l'onglet Texte."""
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 

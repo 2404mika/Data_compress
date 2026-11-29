@@ -1,18 +1,3 @@
-"""EXAMEN - AUDIO : comparaison des combinaisons de techniques, puis choix de la meilleure.
-
-Objectif : reduire le fichier audio d'au moins 70 % PAR RAPPORT A SA TAILLE SUR DISQUE (100 Mo -> 30 Mo).
-Regle de qualite : sans perte, ou avec perte si PSNR >= 35 dB ET SSIM >= 0,95.
-
-Techniques de la liste applicables a l'audio :
-    Opus (libopus), AC-3 (ac3), WMA (wmav2), DTS (dca), AMR (AMR-WB / AMR-NB)  (codecs audio)
-    7-Zip (LZMA2 / PPMd), xz (dont Delta), Bzip, Brotli, LZ4                   (compresseurs generaux)
-
-Mesure de qualite :
-    Les codecs perceptuels (Opus, AC-3, WMA) modifient la phase et introduisent un decalage d'amorcage :
-    apres alignement temporel par intercorrelation, on calcule a la fois les metriques SPECTRALES
-    (PSNR et SSIM 2D sur le spectrogramme log-amplitude STFT, plus LSD) et les metriques FORME D'ONDE
-    (PSNR, SNR et SSIM 1D).
-"""
 import math
 import os
 import re
@@ -28,8 +13,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 
-from . import compresseurs as comp_gen                               # noqa: E402
-from . import metriques                                              # noqa: E402
+from . import compresseurs as comp_gen
+from . import metriques
 
 OBJECTIF = 0.70
 PSNR_MIN = 35.0
@@ -81,9 +66,8 @@ def disponibilites():
     return d
 
 
-# ====================================================================== lecture / ecriture WAV
 def lire_wav_pcm(chemin):
-    """Lit un WAV PCM 16 bits rapidement, ou convertit tout autre format via ffmpeg."""
+
     if os.path.splitext(chemin)[1].lower() == ".wav":
         with open(chemin, "rb") as f:
             data = f.read()
@@ -151,7 +135,6 @@ def extrait_central(audio):
                 disque=int(round(audio["disque"] * (len(seg) / len(samples)))))
 
 
-# ====================================================================== metriques audio
 def aligner_signaux(a, b, rate, max_lag=4096):
     start = min(rate, max(0, len(a) // 4))
     L = min(65536, len(a) - start - max_lag, len(b) - start - max_lag)
@@ -182,10 +165,10 @@ def _spectrogramme_db(samples):
 
 
 def spectrogramme_rgb(samples):
-    """Produit une image RGB (H_freq, W_temps, 3) lisible du spectrogramme pour l'interface."""
-    db = _spectrogramme_db(samples)  # (T, F)
-    norm = ((db + 80.0) / 80.0).clip(0.0, 1.0).T[::-1]  # hautes frequences en haut
-    # Palette bleu nuit -> cyan -> jaune -> blanc
+
+    db = _spectrogramme_db(samples)
+    norm = ((db + 80.0) / 80.0).clip(0.0, 1.0).T[::-1]
+
     r = np.clip(255 * (1.8 * norm - 0.55), 0, 255)
     g = np.clip(255 * (1.5 * norm - 0.15), 0, 255)
     b = np.clip(255 * (0.25 + 1.4 * norm - 0.9 * np.maximum(0, norm - 0.7)), 0, 255)
@@ -227,7 +210,6 @@ def mesurer(orig, rest, rate):
                 psnr_onde=psnr_w, snr=snr, ssim_onde=ssim_w, lsd=lsd, identique=False)
 
 
-# ====================================================================== codecs audio
 CODECS = {
     "opus": ("Opus", ".opus", "libopus", [320, 256, 192, 176, 160, 144, 128, 96, 64, 48, 32, 24, 16]),
     "ac3": ("AC-3", ".ac3", "ac3", [448, 384, 320, 256, 192, 160, 128, 96]),
@@ -284,7 +266,6 @@ def decoder_audio(data, famille, rate, canaux):
         return lire_wav_pcm(wav)["samples"]
 
 
-# ====================================================================== candidats & statut
 def _statut(c, ref, cible):
     c["reduction"] = 1 - c["taille"] / ref
     c["atteint"] = c["taille"] <= cible
@@ -368,7 +349,6 @@ def chercher_debit(samples, rate, canaux, famille, ref, cible):
     return meilleur_atteint or plus_petit
 
 
-# ====================================================================== exploration & validation
 def _echec(nom_tech, message, indispo=False):
     return dict(famille="?", params={}, post=None, indispo=indispo, erreur=None if indispo else message,
                 message=message, nom_force=nom_tech, taille=0, psnr=0, ssim=0, psnr_onde=0, snr=0, ssim_onde=0,

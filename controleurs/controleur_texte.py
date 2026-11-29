@@ -1,4 +1,3 @@
-"""Controleur pour la compression de fichiers texte (sans perte)."""
 from tkinter import messagebox
 
 from modeles import modele_texte as mt

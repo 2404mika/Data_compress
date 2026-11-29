@@ -1,11 +1,10 @@
-"""Controleur de base : gestion du thread de calcul, de la file d'evenements et de la boucle UI."""
 import queue
 import threading
 import traceback
 
 
 class ControleurBase:
-    """Relie une vue Tkinter a un modele de compression via une file thread-safe."""
+
 
     def __init__(self, racine, vue, dossier_sortie):
         self.racine = racine

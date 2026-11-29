@@ -1,13 +1,3 @@
-"""Metriques de fidelite entre l'image d'origine et l'image decompressee.
-
-Pour une compression SANS PERTE on doit trouver exactement :
-    MSE  = 0          (erreur quadratique moyenne : moyenne de (pixel_original - pixel_restaure)^2)
-    PSNR = +infini    (10 * log10(255^2 / MSE) : infini quand MSE = 0)
-    SSIM = 1          (similarite structurelle, entre -1 et 1 ; 1 = images identiques)
-
-SSIM : definition de Wang et al. (2004), fenetre gaussienne 11 x 11 de sigma 1,5, K1 = 0,01 et K2 = 0,03,
-calculee sur chaque canal puis moyennee (zone 'valide', sans bords).
-"""
 import math
 
 import numpy as np
@@ -19,11 +9,11 @@ TAILLE_FENETRE = 11
 SIGMA = 1.5
 
 
-BANDE_LIGNES = 512          # lignes traitees d'un coup : la memoire reste petite meme pour 300 millions de pixels
+BANDE_LIGNES = 512
 
 
 def _somme_carres(a, b, c):
-    """Somme exacte (entiers) des carres des ecarts sur le canal c, par bandes de lignes."""
+
     total = 0
     for r in range(0, a.shape[0], BANDE_LIGNES):
         d = a[r:r + BANDE_LIGNES, :, c].astype(np.int32) - b[r:r + BANDE_LIGNES, :, c]
@@ -32,12 +22,12 @@ def _somme_carres(a, b, c):
 
 
 def mse(a, b):
-    """Erreur quadratique moyenne, calculee en entiers exacts (aucun arrondi flottant)."""
+
     return sum(_somme_carres(a, b, c) for c in range(a.shape[2])) / a.size
 
 
 def nb_pixels_differents(a, b):
-    """Nombre de pixels dont au moins un canal differe."""
+
     total = 0
     for r in range(0, a.shape[0], BANDE_LIGNES):
         total += int(np.count_nonzero(np.any(a[r:r + BANDE_LIGNES] != b[r:r + BANDE_LIGNES], axis=2)))
@@ -58,7 +48,7 @@ def _noyau():
 
 @njit(parallel=True, cache=True, nogil=True)
 def _filtre(x, k):
-    """Filtrage separable 'valide' (la sortie est plus petite de len(k) - 1 pixels)."""
+
     n = len(k)
     h, w = x.shape
     t = np.empty((h, w - n + 1))
@@ -79,7 +69,7 @@ def _filtre(x, k):
 
 
 def ssim_canal(x, y):
-    """SSIM moyen d'un canal, calcule par bandes de lignes (meme resultat que sur l'image entiere)."""
+
     h, w = x.shape
     n = TAILLE_FENETRE
     k = _noyau()
@@ -101,14 +91,14 @@ def ssim_canal(x, y):
 
 
 def ssim(a, b):
-    """SSIM moyen sur les canaux. Images (H, W, C) uint8, au moins 11 x 11 pixels."""
+
     if min(a.shape[:2]) < TAILLE_FENETRE:
         return float("nan")
     return float(np.mean([ssim_canal(a[:, :, c], b[:, :, c]) for c in range(a.shape[2])]))
 
 
 def calculer(original, restaure):
-    """Retourne dict(mse, psnr, ssim, mse_canaux, identique)."""
+
     h, w, nc = original.shape
     sommes = [_somme_carres(original, restaure, c) for c in range(nc)]
     canaux = [t / (h * w) for t in sommes]

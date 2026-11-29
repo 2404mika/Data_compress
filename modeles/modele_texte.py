@@ -1,11 +1,3 @@
-"""EXAMEN - TEXTE : comparaison des techniques sans perte, puis choix de la meilleure.
-
-Objectif : reduire le fichier texte d'au moins 70 % PAR RAPPORT A SA TAILLE SUR DISQUE (100 Mo -> 30 Mo).
-Regle de qualite : SANS PERTE OBLIGATOIRE (octets restaures == octets d'origine, SHA-256 identique).
-
-Techniques de la liste applicables au texte :
-    7-Zip (PPMd ordre 6 / 12, LZMA2), xz (LZMA2), Bzip2, Brotli (mode texte / generique), LZ4 HC.
-"""
 import hashlib
 import math
 import os
@@ -14,7 +6,7 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from . import compresseurs as comp_gen                               # noqa: E402
+from . import compresseurs as comp_gen
 
 OBJECTIF = 0.70
 taille_lisible = comp_gen.taille_lisible
@@ -175,7 +167,7 @@ def comparer(chemin, dossier_sortie, evt):
             evt("ligne", c)
             evt("etat", (f"Exploration texte : {fait} / {total} ({futs[fut]})", fait, total))
 
-    # Tester l'empilement sur la meilleure base pour verifier s'il apporte un gain (souvent negatif par surcout d'en-tete)
+
     valides = [c for c in lignes if not c.get("indispo") and not c.get("erreur") and c["ok"]]
     if valides:
         base = min(valides, key=cle_rang)

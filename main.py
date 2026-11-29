@@ -1,4 +1,3 @@
-"""Point d'entree principal (architecture MVC) : Compression de donnees."""
 import argparse
 import os
 import sys
@@ -8,16 +7,16 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 if DOSSIER not in sys.path:
     sys.path.insert(0, DOSSIER)
 
-from controleurs.controleur_audio import ControleurAudio        # noqa: E402
-from controleurs.controleur_image import ControleurImage        # noqa: E402
-from controleurs.controleur_texte import ControleurTexte        # noqa: E402
-from controleurs.controleur_video import ControleurVideo        # noqa: E402
-from vues import composants_ui as ui                            # noqa: E402
-from vues.composants_ui import ACCENT, ACCENT_C, ACCENT_F, CARTE, ENCRE, FOND, GRIS  # noqa: E402
-from vues.vue_audio import VueAudio                           # noqa: E402
-from vues.vue_image import VueImage                           # noqa: E402
-from vues.vue_texte import VueTexte                           # noqa: E402
-from vues.vue_video import VueVideo                           # noqa: E402
+from controleurs.controleur_audio import ControleurAudio
+from controleurs.controleur_image import ControleurImage
+from controleurs.controleur_texte import ControleurTexte
+from controleurs.controleur_video import ControleurVideo
+from vues import composants_ui as ui
+from vues.composants_ui import ACCENT, ACCENT_C, ACCENT_F, CARTE, ENCRE, FOND, GRIS
+from vues.vue_audio import VueAudio
+from vues.vue_image import VueImage
+from vues.vue_texte import VueTexte
+from vues.vue_video import VueVideo
 
 
 def main():
@@ -35,7 +34,7 @@ def main():
         pass
 
     racine = tk.Tk()
-    racine.title("Compression de données")
+    racine.title("Compression de données | Mika Heritiana 7056 M2 GL")
     racine.geometry(f"1900x{os.environ.get('EXAMEN_HAUTEUR', 1030)}+0+0" if args.capture else "1450x960")
     racine.minsize(1200, 800)
     if not args.capture:

@@ -1,4 +1,3 @@
-"""Vue pour l'onglet Audio."""
 import os
 import tempfile
 import tkinter as tk

@@ -1,4 +1,3 @@
-"""Controleur pour la compression de fichiers audio."""
 from tkinter import messagebox
 
 from modeles import modele_audio as ma

@@ -1,4 +1,3 @@
-"""Controleur pour la compression d'images."""
 from tkinter import messagebox
 
 from modeles import modele_image as mi
